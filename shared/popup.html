@@ -343,6 +343,41 @@
       font-size: 13px;
     }
 
+    .applypal-input {
+      width: 100%;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+      border: 1px solid var(--gray-200);
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: inherit;
+      color: var(--gray-900);
+      background: var(--gray-100);
+      box-sizing: border-box;
+    }
+
+    .applypal-input:focus {
+      outline: none;
+      border-color: var(--gray-500);
+      background: #fff;
+    }
+
+    .applypal-hint {
+      font-size: 12px;
+      color: var(--gray-500);
+      margin-bottom: 10px;
+      line-height: 1.45;
+    }
+
+    .applypal-status {
+      font-size: 12px;
+      align-self: center;
+      color: var(--gray-500);
+    }
+
+    .applypal-status.ok { color: #448361; }
+    .applypal-status.err { color: #D44C47; }
+
     .footer {
       text-align: center;
       margin-top: 16px;
@@ -483,6 +518,21 @@
         </div>
 
         <input type="file" id="import-file" accept=".json" style="display: none;">
+      </div>
+
+      <!-- ApplyPal Sync Section -->
+      <div class="section">
+        <div class="section-title">ApplyPal Sync</div>
+        <div class="applypal-hint">
+          Queue tracked jobs (with the full job description) to your ApplyPal
+          dashboard for review and resume generation.
+        </div>
+        <input type="text" class="applypal-input" id="applypal-url" placeholder="https://applypal.fly.dev" autocomplete="off" spellcheck="false">
+        <input type="password" class="applypal-input" id="applypal-key" placeholder="ApplyPal API key" autocomplete="off" spellcheck="false">
+        <div class="backup-buttons">
+          <button class="btn btn-primary btn-small" id="applypal-save">Save &amp; Test</button>
+          <span class="applypal-status" id="applypal-status"></span>
+        </div>
       </div>
 
       <div class="footer">

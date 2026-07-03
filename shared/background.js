@@ -1,5 +1,48 @@
 // Background script - handles extension icon clicks and job tracking
 
+// ── ApplyPal queue sync ──
+// When configured (popup → ApplyPal Sync), every tracked job is also queued on
+// the ApplyPal dashboard, carrying the full JD captured from the LinkedIn DOM.
+// The server runs the F-1 visa check and the job lands in "Needs review" with
+// salary/years/stack insights — no scraping infrastructure needed.
+const APPLYPAL_DEFAULT_URL = 'https://applypal.fly.dev';
+
+async function queueToApplyPal(jobData) {
+  if (!jobData?.linkedinUrl) return { skipped: true };
+  const { applypalUrl, applypalApiKey } = await chrome.storage.local.get(['applypalUrl', 'applypalApiKey']);
+  if (!applypalApiKey) return { skipped: true }; // not configured — local tracking only
+  const base = (applypalUrl || APPLYPAL_DEFAULT_URL).replace(/\/+$/, '');
+  try {
+    const res = await fetch(`${base}/api/queue`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${applypalApiKey}` },
+      body: JSON.stringify({
+        url: jobData.linkedinUrl,
+        title: jobData.title || null,
+        company: jobData.company || null,
+        location: jobData.location || null,
+        salary: jobData.salary || null,
+        jd_text: jobData.description || null,
+        source: 'manual',
+      }),
+    });
+    const data = await res.json().catch(() => null);
+    if (res.status === 409) {
+      console.log('[ApplyPal] Already queued:', jobData.linkedinUrl);
+      return { duplicate: true };
+    }
+    if (!res.ok) {
+      console.warn('[ApplyPal] Queue failed:', res.status, data?.error);
+      return { error: data?.error || `HTTP ${res.status}` };
+    }
+    console.log('[ApplyPal] ✅ Queued for review:', jobData.company, '-', jobData.title, `(queue id ${data?.id})`);
+    return { queued: true, id: data?.id };
+  } catch (e) {
+    console.warn('[ApplyPal] Queue error:', e.message);
+    return { error: e.message };
+  }
+}
+
 chrome.action.onClicked.addListener((tab) => {
   // Only work on LinkedIn jobs pages
   if (tab.url && tab.url.includes('linkedin.com/jobs')) {
@@ -90,6 +133,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       };
 
       jobs.unshift(job);
+
+      // Also queue on the ApplyPal dashboard (fire-and-forget; local save never waits)
+      queueToApplyPal(message.jobData);
 
       chrome.storage.local.set({ trackedJobs: jobs }, () => {
         console.log('[Background] ✅ Job tracked:', job.company, '-', job.title);

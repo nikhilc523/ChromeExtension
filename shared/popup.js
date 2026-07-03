@@ -159,6 +159,45 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Check authentication first
   await checkAuth();
 
+  // ── ApplyPal Sync settings ──
+  const apUrl = document.getElementById('applypal-url');
+  const apKey = document.getElementById('applypal-key');
+  const apStatus = document.getElementById('applypal-status');
+  chrome.storage.local.get(['applypalUrl', 'applypalApiKey'], (r) => {
+    if (apUrl && r.applypalUrl) apUrl.value = r.applypalUrl;
+    if (apKey && r.applypalApiKey) apKey.value = r.applypalApiKey;
+    if (apStatus && r.applypalApiKey) apStatus.textContent = 'Configured';
+  });
+
+  document.getElementById('applypal-save')?.addEventListener('click', async () => {
+    const base = (apUrl.value.trim() || 'https://applypal.fly.dev').replace(/\/+$/, '');
+    const key = apKey.value.trim();
+    apStatus.className = 'applypal-status';
+
+    if (!key) {
+      await chrome.storage.local.remove(['applypalApiKey']);
+      apStatus.textContent = 'Sync disabled';
+      return;
+    }
+
+    apStatus.textContent = 'Testing…';
+    try {
+      const res = await fetch(`${base}/api/auth/me`, { headers: { Authorization: `Bearer ${key}` } });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        apStatus.textContent = data?.error || 'Invalid API key';
+        apStatus.classList.add('err');
+        return;
+      }
+      await chrome.storage.local.set({ applypalUrl: base, applypalApiKey: key });
+      apStatus.textContent = `Connected as ${data.username}`;
+      apStatus.classList.add('ok');
+    } catch (e) {
+      apStatus.textContent = 'Server unreachable';
+      apStatus.classList.add('err');
+    }
+  });
+
   // Login button
   document.getElementById('login-btn')?.addEventListener('click', () => {
     chrome.tabs.create({
